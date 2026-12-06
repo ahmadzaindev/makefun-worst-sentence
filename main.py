@@ -1,71 +1,85 @@
-"""The Worst Sentence in a Code Review.
+"""Worst sentence in a code review - fresh build.
 
-One line, at most 280 characters: the single most painful
-sentence someone could hear in a code review, said as the line
-itself with no setup. The program weighs candidates the way the
-brief does: one such sentence first, then a laugh of
-recognition, then specificity (a diff, a variable, a test, a
-release), then a real desk voice in one breath, then freshness
-beyond the stock lines.
+Writes one standalone review line (<=280 chars incl. newline) to
+entry.txt in MAKEFUN_OUTPUT_DIR (fallback ./entry.txt) and stdout.
+Candidates are scored against the published brief, in order:
+single review sentence, recognition laugh, concrete specificity,
+one-breath desk voice, and a fresh angle over stock complaints.
 """
 
 import os
-import re
 
-LIMIT = 280
+MAX_CHARS = 280
 
-CANDIDATES = [
-    "This code is bad and you should feel bad about writing it "
-    "the way you wrote it.",
-    "Your tests pass because they assert the bug.",
-    "All 214 tests pass, and somehow that makes me trust this "
-    "less.",
-    "This works, but I would not merge it into a codebase I "
-    "liked.",
-    "Rename data2, then we will talk about the other forty "
-    "things in this pull request.",
-    "I have read this diff three times, and the only line I "
-    "fully understand is the one you deleted.",
+# Each candidate is meant to be heard across a desk, no setup.
+LINES = [
+    "Your test passes because it asserts the bug by name.",
+    "Rename final_final2, then we can talk about the rest of this pull request.",
+    "The comment says temporary, but the blame says 2019.",
+    "This would work if merged, and that is why I will not approve it.",
+    "I understood the removed line at once, which is more than I can say for this diff.",
+    "I read the whole pull request and the deleted lines are the only ones I would keep.",
+    "I've read this diff twice, and the only line that made sense is the one in red.",
+    "All the tests are green and I still would not ship this on a Friday.",
 ]
 
-# The concrete thing the reviewer is looking at.
-SPECIFIC = ("diff", "tests", "test", "variable", "data2",
-            "pull request", "release", "deleted", "214", "merge")
-# Depth of the wound: effort spent, comprehension withheld.
-PAIN = ("three times", "only line", "somehow", "fully understand",
-        "other forty")
-# Stock lines earn nothing.
-STOCK = ("works on my machine", "does not compile", "feel bad")
+# Concrete anchors a reviewer actually stares at, including the
+# diff view itself: deleted lines render red.
+ANCHORS = ["diff", "pull request", "test", "tests", "final_final2",
+           "blame", "merged", "ship", "removed line", "in red",
+           "deleted lines"]
+# The sting: effort spent, comprehension or trust withheld.
+STING = ["more than i can say", "still would not", "will not approve",
+         "asserts the bug", "says 2019", "only line", "made sense",
+         "twice", "only ones i would keep"]
+STALE = ["works on my machine", "does not compile", "feel bad",
+         "your code is bad"]
 
 
-def score(text):
-    low = text.lower()
-    points = 0
-    points += 5 * sum(bool(re.search(r"\b" + re.escape(w) + r"\b", low))
-                      for w in SPECIFIC)
-    points += 4 * sum(w in low for w in PAIN)
-    if any(w in low for w in STOCK):
-        points -= 12
-    if text.count(".") == 1:
-        points += 4                        # one breath, no setup
-    if len(text) > LIMIT:
-        points -= 100
-    points -= abs(len(text) - 100) // 20
-    return points
+def evaluate(line):
+    low = line.lower()
+    score = 0
+    # 1. One sentence, said as itself.
+    if line.endswith(".") and line.count(".") == 1:
+        score += 30
+    if "\n" in line or not line.strip():
+        score -= 100
+    # 2. Recognition laugh: a contrast or reversal.
+    if any(w in low for w in ("because", "but", "and that is why",
+                              "which is more")):
+        score += 12
+    # 3. Specificity.
+    score += 9 * sum(1 for a in ANCHORS if a in low)
+    # 4. One breath: comfortable spoken length.
+    score += max(0, 14 - abs(len(line) - 95) // 6)
+    # 5. Freshness + sting, minus stock complaints.
+    score += 11 * sum(1 for s in STING if s in low)
+    score -= 25 * sum(1 for s in STALE if s in low)
+    if len(line) + 1 > MAX_CHARS:
+        score -= 200
+    return score
+
+
+def pick():
+    ranked = sorted(LINES, key=lambda s: (evaluate(s), -len(s)),
+                    reverse=True)
+    return ranked[0]
 
 
 def main():
-    best = max(CANDIDATES, key=score)
-    assert 1 <= len(best) + 1 <= LIMIT, f"gate: {len(best)} chars"
+    winner = pick()
+    payload = winner + "\n"
+    assert 1 <= len(payload) <= MAX_CHARS, len(payload)
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     try:
         os.makedirs(out_dir, exist_ok=True)
-        with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as fh:
-            fh.write(best + "\n")
+        path = os.path.join(out_dir, "entry.txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(payload)
     except OSError:
         with open("entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(best + "\n")
-    print(best)
+            fh.write(payload)
+    print(winner)
 
 
 if __name__ == "__main__":
