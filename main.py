@@ -31,6 +31,9 @@ CANDIDATES = [
 # The concrete thing the reviewer is looking at.
 SPECIFIC = ("diff", "tests", "test", "variable", "data2",
             "pull request", "release", "deleted", "214", "merge")
+# Depth of the wound: effort spent, comprehension withheld.
+PAIN = ("three times", "only line", "somehow", "fully understand",
+        "other forty")
 # Stock lines earn nothing.
 STOCK = ("works on my machine", "does not compile", "feel bad")
 
@@ -40,6 +43,7 @@ def score(text):
     points = 0
     points += 5 * sum(bool(re.search(r"\b" + re.escape(w) + r"\b", low))
                       for w in SPECIFIC)
+    points += 4 * sum(w in low for w in PAIN)
     if any(w in low for w in STOCK):
         points -= 12
     if text.count(".") == 1:
