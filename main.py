@@ -10,6 +10,7 @@ beyond the stock lines.
 """
 
 import os
+import re
 
 LIMIT = 280
 
@@ -37,7 +38,8 @@ STOCK = ("works on my machine", "does not compile", "feel bad")
 def score(text):
     low = text.lower()
     points = 0
-    points += 5 * sum(w in low for w in SPECIFIC)
+    points += 5 * sum(bool(re.search(r"\b" + re.escape(w) + r"\b", low))
+                      for w in SPECIFIC)
     if any(w in low for w in STOCK):
         points -= 12
     if text.count(".") == 1:
